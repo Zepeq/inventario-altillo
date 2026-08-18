@@ -131,7 +131,20 @@
   tbody tr{border-bottom:1px solid #e2d5b8;}
   tbody tr:hover{background:rgba(139,94,52,0.06);}
   tbody td{padding:10px 12px;font-size:0.86rem;vertical-align:middle;}
-  .thumb{width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--line);background:#fff;display:block;}
+  .thumb{width:84px;height:84px;border-radius:6px;object-fit:cover;border:1px solid var(--line);background:#fff;display:block;cursor:pointer;transition:transform .12s ease;}
+  .thumb:hover{transform:scale(1.08);}
+
+  .lightbox{
+    position:fixed;inset:0;background:rgba(20,15,10,0.82);
+    display:none;align-items:center;justify-content:center;padding:30px;z-index:90;
+    overflow:auto;
+  }
+  .lightbox.open{display:flex;}
+  .lightbox img{border-radius:10px;box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+  .lightbox-close{
+    position:absolute;top:20px;right:24px;background:rgba(0,0,0,0.4);color:#fff;border:none;
+    width:38px;height:38px;border-radius:50%;font-size:1.2rem;cursor:pointer;
+  }
   .thumb-empty{
     width:42px;height:42px;border-radius:6px;border:1px dashed var(--line);
     display:flex;align-items:center;justify-content:center;color:var(--line);font-size:1.1rem;background:#fff;
@@ -345,6 +358,10 @@
   </div>
 </div>
 
+<div class="lightbox" id="lightbox">
+  <button class="lightbox-close" id="lightboxClose">✕</button>
+  <img id="lightboxImg" src="" alt="Foto ampliada">
+</div>
 <div class="toast" id="toast"></div>
 
 <script type="module">
@@ -364,8 +381,7 @@ const firebaseConfig = {
   projectId: "inventario-desvan",
   storageBucket: "inventario-desvan.firebasestorage.app",
   messagingSenderId: "936679015604",
-  appId: "1:936679015604:web:371284e7ffe43f873bc3e1",
-  measurementId: "G-HD7N3J6CGD"
+  appId: "1:936679015604:web:371284e7ffe43f873bc3e1"
 };
 const COLLECTION_NAME = "inventario_desvan";
 // ============================================================
@@ -380,7 +396,7 @@ let items = [];
 let editingId = null;
 let currentPhoto = null;
 let db = null;
-let configured = firebaseConfig.apiKey !== "AIzaSyCVvmoSg0e0WeZ8Tbjqg2fXVXqfV1iNABc";
+let configured = firebaseConfig.apiKey !== "TU_API_KEY";
 
 function setStatus(state, label){
   const el = document.getElementById('syncStatus');
@@ -413,9 +429,9 @@ if(!configured){
 
 // ---------- Utils ----------
 function nextId(){
-  const nums = items.map(i => parseInt((i.id||"").replace("DSV-",""),10)).filter(n=>!isNaN(n));
-  const next = (nums.length ? Math.max(...nums) : 0) + 1;
-  return "DSV-" + String(next).padStart(4,"0");
+  const nums = items.map(i => parseInt(i.id,10)).filter(n=>!isNaN(n));
+  const next = nums.length ? Math.max(...nums) + 1 : 100;
+  return String(next);
 }
 function fmtFecha(iso){
   const d = new Date(iso);
@@ -440,7 +456,7 @@ function resizeImage(file, maxSize){
         const canvas = document.createElement('canvas');
         canvas.width = w; canvas.height = h;
         canvas.getContext('2d').drawImage(img,0,0,w,h);
-        resolve(canvas.toDataURL('image/jpeg',0.6));
+        resolve(canvas.toDataURL('image/jpeg',0.7));
       };
       img.onerror = reject;
       img.src = e.target.result;
@@ -490,7 +506,7 @@ function render(){
   list.forEach(it=>{
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td data-label="Foto">${it.foto ? `<img class="thumb" src="${it.foto}">` : `<div class="thumb-empty">—</div>`}</td>
+      <td data-label="Foto">${it.foto ? `<img class="thumb" src="${it.foto}" data-lightbox="${it.foto}">` : `<div class="thumb-empty">—</div>`}</td>
       <td data-label="ID"><span class="id-tag">${it.id}</span></td>
       <td data-label="Categoría">${it.categoria}</td>
       <td data-label="Descripción" class="desc-cell">${escapeHtml(it.descripcion)}${it.observaciones ? `<span class="obs">${escapeHtml(it.observaciones)}</span>`:''}</td>
@@ -506,11 +522,25 @@ function render(){
     `;
     tbody.appendChild(tr);
   });
+  
   tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
-  tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteItem(b.dataset.del));
-
+  tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteItem(b.dataset.del));  tbody.querySelectorAll('[data-lightbox]').forEach(img=>img.onclick=()=>openLightbox(img.dataset.lightbox));
+  
   renderStats();
-}
+  }
+  function openLightbox(src){
+    document.getElementById('lightboxImg').src = src;
+    document.getElementById('lightbox').classList.add('open');
+  }
+  function closeLightbox(){
+    document.getElementById('lightbox').classList.remove('open');
+    document.getElementById('lightboxImg').src = '';
+  }
+  document.getElementById('lightboxClose').onclick = closeLightbox;
+  document.getElementById('lightbox').addEventListener('click', e=>{
+    if(e.target.id === 'lightbox') closeLightbox();
+  });
+  
 function renderStats(){
   const total = items.length;
   const totalObjetos = items.reduce((s,i)=>s+(parseInt(i.cantidad)||0),0);
@@ -585,7 +615,7 @@ document.getElementById('fotoInput').addEventListener('change', async e=>{
   const file = e.target.files[0];
   if(!file) return;
   try{
-    const dataUrl = await resizeImage(file, 420);
+    const dataUrl = await resizeImage(file, 900);
     currentPhoto = dataUrl;
     document.getElementById('photoPreviewWrap').innerHTML = `<img class="photo-preview" src="${dataUrl}">`;
   }catch(err){
