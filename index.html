@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Inventario del Desván (nube)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#EDE4D3;
+    --paper-light:#F8F3E7;
+    --ink:#3A2E22;
+    --ink-soft:#6B5C4B;
+    --wood:#8B5E34;
+    --wood-dark:#6B462A;
+    --rust:#B5502D;
+    --line:#C9BBA0;
+    --ok:#4C7A5E;
+    --warn:#B08D2D;
+    --bad:#A8501F;
+    --dead:#6B5C53;
+    --shadow: 0 2px 0 rgba(58,46,34,0.08), 0 8px 20px rgba(58,46,34,0.10);
+    --radius: 10px;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse at top left, rgba(139,94,52,0.08), transparent 55%),
+      var(--paper);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    min-height:100vh;
+    padding-bottom:60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 20px;}
+
+  header{
+    background:linear-gradient(180deg, var(--wood-dark), var(--wood));
+    border-bottom:6px double #4a2f18;
+    padding:28px 0 22px;
+    position:relative;
+  }
+  header::after{
+    content:"";
+    position:absolute;left:0;right:0;bottom:-6px;height:6px;
+    background:repeating-linear-gradient(90deg, transparent, transparent 22px, rgba(0,0,0,0.15) 22px, rgba(0,0,0,0.15) 24px);
+  }
+  .brand{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;}
+  .brand h1{
+    font-family:'Special Elite',monospace;
+    color:var(--paper-light);
+    font-size:2rem;
+    margin:0;
+    letter-spacing:0.5px;
+  }
+  .brand .tag{
+    font-family:'IBM Plex Mono',monospace;
+    color:#e7d8bd;
+    background:rgba(0,0,0,0.18);
+    padding:3px 10px;
+    border-radius:20px;
+    font-size:0.75rem;
+    border:1px solid rgba(255,255,255,0.15);
+  }
+  .brand p{color:#e9dcc4;margin:6px 0 0;font-size:0.92rem;opacity:0.9;}
+  .sync-status{
+    font-family:'IBM Plex Mono',monospace;font-size:0.74rem;
+    padding:4px 10px;border-radius:20px;display:inline-flex;align-items:center;gap:6px;
+  }
+  .sync-status.ok{background:rgba(76,122,94,0.25);color:#d7ecdd;}
+  .sync-status.wait{background:rgba(176,141,45,0.28);color:#f3e3b6;}
+  .sync-status.off{background:rgba(165,60,40,0.3);color:#f6d3c8;}
+  .dot{width:7px;height:7px;border-radius:50%;background:currentColor;}
+
+  .setup-banner{
+    background:#fff3e0;border:1px solid #e0b96b;border-radius:var(--radius);
+    padding:18px 20px;margin:18px 0;color:#5a4321;line-height:1.55;font-size:0.9rem;
+  }
+  .setup-banner h3{font-family:'Special Elite';margin:0 0 8px;color:var(--ink);}
+  .setup-banner code{background:#fff;border:1px solid var(--line);padding:2px 6px;border-radius:4px;font-family:'IBM Plex Mono';}
+  .setup-banner ol{margin:8px 0 0;padding-left:20px;}
+  .setup-banner li{margin-bottom:6px;}
+
+  .stats{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 14px;}
+  .stat-chip{
+    background:var(--paper-light);border:1px solid var(--line);border-radius:8px;
+    padding:8px 14px;font-family:'IBM Plex Mono',monospace;font-size:0.78rem;
+    color:var(--ink-soft);box-shadow:var(--shadow);
+  }
+  .stat-chip b{color:var(--ink);font-size:1rem;display:block;font-family:'Inter';}
+
+  .toolbar{
+    display:flex;gap:10px;flex-wrap:wrap;align-items:center;
+    background:var(--paper-light);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px;box-shadow:var(--shadow);margin-bottom:18px;
+  }
+  .toolbar input[type=text], .toolbar select{
+    font-family:'Inter';padding:9px 10px;border:1px solid var(--line);border-radius:7px;
+    background:#fff;color:var(--ink);font-size:0.88rem;
+  }
+  .toolbar input[type=text]{flex:1;min-width:160px;}
+  .spacer{flex:1;}
+  .btn{
+    font-family:'Inter';font-weight:600;font-size:0.86rem;padding:9px 16px;border-radius:7px;
+    border:1px solid transparent;cursor:pointer;transition:transform .08s ease, filter .15s ease;
+  }
+  .btn:active{transform:translateY(1px);}
+  .btn-primary{background:var(--rust);color:#fff;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-ghost{background:transparent;color:var(--wood-dark);border-color:var(--line);}
+  .btn-ghost:hover{background:rgba(139,94,52,0.08);}
+  .btn-danger{background:#fff;color:var(--bad);border-color:var(--bad);}
+  .btn-danger:hover{background:var(--bad);color:#fff;}
+  .btn-small{padding:6px 10px;font-size:0.78rem;}
+  .btn:disabled{opacity:0.5;cursor:not-allowed;}
+
+  .table-card{
+    background:var(--paper-light);border:1px solid var(--line);border-radius:var(--radius);
+    overflow:hidden;box-shadow:var(--shadow);
+  }
+  table{width:100%;border-collapse:collapse;}
+  thead th{
+    text-align:left;font-family:'IBM Plex Mono',monospace;font-size:0.72rem;
+    text-transform:uppercase;letter-spacing:0.06em;color:var(--ink-soft);
+    background:#e6dabf;padding:11px 12px;border-bottom:1px solid var(--line);
+    cursor:pointer;user-select:none;white-space:nowrap;
+  }
+  thead th:hover{color:var(--ink);}
+  tbody tr{border-bottom:1px solid #e2d5b8;}
+  tbody tr:hover{background:rgba(139,94,52,0.06);}
+  tbody td{padding:10px 12px;font-size:0.86rem;vertical-align:middle;}
+  .thumb{width:42px;height:42px;border-radius:6px;object-fit:cover;border:1px solid var(--line);background:#fff;display:block;}
+  .thumb-empty{
+    width:42px;height:42px;border-radius:6px;border:1px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--line);font-size:1.1rem;background:#fff;
+  }
+  .id-tag{font-family:'IBM Plex Mono',monospace;font-size:0.78rem;color:var(--wood-dark);}
+  .pill{
+    display:inline-block;padding:3px 10px;border-radius:20px;font-size:0.74rem;
+    font-weight:600;color:#fff;white-space:nowrap;
+  }
+  .desc-cell{max-width:220px;}
+  .desc-cell .obs{display:block;font-size:0.74rem;color:var(--ink-soft);margin-top:2px;}
+  .actions-cell{display:flex;gap:6px;white-space:nowrap;}
+  .fecha-cell{font-family:'IBM Plex Mono',monospace;font-size:0.76rem;color:var(--ink-soft);}
+
+  .empty-state{padding:60px 20px;text-align:center;color:var(--ink-soft);}
+  .empty-state svg{opacity:0.5;margin-bottom:10px;}
+  .empty-state h3{font-family:'Special Elite';color:var(--ink);margin:0 0 6px;}
+
+  .overlay{
+    position:fixed;inset:0;background:rgba(30,22,14,0.55);
+    display:none;align-items:flex-start;justify-content:center;padding:30px 16px;overflow-y:auto;z-index:50;
+  }
+  .overlay.open{display:flex;}
+  .modal{
+    background:var(--paper-light);border-radius:12px;max-width:640px;width:100%;
+    box-shadow:0 20px 50px rgba(0,0,0,0.35);border:1px solid var(--line);animation:pop .18s ease;
+  }
+  @keyframes pop{from{transform:translateY(8px);opacity:0}to{transform:translateY(0);opacity:1}}
+  .modal-head{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);}
+  .modal-head h2{font-family:'Special Elite';font-size:1.2rem;margin:0;color:var(--ink);}
+  .modal-close{background:none;border:none;font-size:1.3rem;cursor:pointer;color:var(--ink-soft);}
+  .modal-body{padding:20px;display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .field{display:flex;flex-direction:column;gap:5px;}
+  .field.full{grid-column:1/-1;}
+  .field label{font-size:0.76rem;font-weight:600;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.04em;}
+  .field input, .field select, .field textarea{
+    font-family:'Inter';padding:9px 10px;border:1px solid var(--line);border-radius:7px;
+    background:#fff;color:var(--ink);font-size:0.9rem;
+  }
+  .field textarea{resize:vertical;min-height:56px;}
+  .photo-row{display:flex;align-items:center;gap:12px;}
+  .photo-preview{width:64px;height:64px;border-radius:8px;object-fit:cover;border:1px solid var(--line);background:#fff;}
+  .photo-preview-empty{
+    width:64px;height:64px;border-radius:8px;border:1px dashed var(--line);
+    display:flex;align-items:center;justify-content:center;color:var(--line);font-size:1.4rem;
+  }
+  .modal-foot{padding:16px 20px;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:10px;}
+  .id-preview{font-family:'IBM Plex Mono';font-size:0.78rem;color:var(--ink-soft);}
+
+  .toast{
+    position:fixed;bottom:20px;left:50%;transform:translateX(-50%) translateY(20px);
+    background:var(--ink);color:#fff;padding:10px 18px;border-radius:8px;font-size:0.85rem;
+    opacity:0;transition:all .25s ease;pointer-events:none;z-index:80;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+
+  @media (max-width: 760px){
+    thead{display:none;}
+    table, tbody, tr, td{display:block;width:100%;}
+    tbody tr{
+      background:var(--paper-light);border:1px solid var(--line);border-radius:10px;
+      margin:12px 0;padding:10px;box-shadow:var(--shadow);
+    }
+    tbody td{padding:6px 4px;border:none;display:flex;justify-content:space-between;gap:10px;align-items:center;}
+    tbody td::before{content:attr(data-label);font-family:'IBM Plex Mono';font-size:0.68rem;color:var(--ink-soft);text-transform:uppercase;}
+    .modal-body{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap brand">
+    <h1>Inventario del Desván</h1>
+    <span class="tag">DSV · nube</span>
+    <span class="sync-status wait" id="syncStatus"><span class="dot"></span> Conectando...</span>
+    <p style="width:100%">Cada objeto, su estado y qué hacer con él — sincronizado entre todos tus dispositivos.</p>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="setup-banner" id="setupBanner" style="display:none">
+    <h3>Falta configurar tu base de datos en la nube</h3>
+    <p>Esta página usa <b>Firebase Firestore</b> (gratuito) para guardar el inventario en la nube. Solo tienes que hacerlo una vez:</p>
+    <ol>
+      <li>Entra en <code>console.firebase.google.com</code> y crea un proyecto nuevo (gratis).</li>
+      <li>Dentro del proyecto, ve a <b>Compilación → Firestore Database</b> y pulsa "Crear base de datos" (modo producción, la región que quieras).</li>
+      <li>En <b>Reglas</b> de Firestore, pega esto para poder leer y escribir desde la página (ver nota de seguridad más abajo) y publica:
+        <br><code>allow read, write: if true;</code></li>
+      <li>Ve a <b>Configuración del proyecto → General</b>, baja hasta "Tus apps", pulsa el icono <code>&lt;/&gt;</code> (web), registra la app y copia el objeto <code>firebaseConfig</code>.</li>
+      <li>Abre este archivo con un editor de texto, busca <code>firebaseConfig</code> casi al final del archivo, y pega ahí tus datos.</li>
+      <li>Guarda el archivo y recarga la página.</li>
+    </ol>
+  </div>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="toolbar">
+    <input type="text" id="search" placeholder="Buscar por descripción, contenedor, ID...">
+    <select id="filterCategoria"><option value="">Categoría (todas)</option></select>
+    <select id="filterEstado"><option value="">Estado (todos)</option></select>
+    <select id="filterAccion"><option value="">Acción prevista (todas)</option></select>
+    <div class="spacer"></div>
+    <button class="btn btn-ghost" id="exportBtn">Exportar JSON</button>
+    <button class="btn btn-primary" id="newBtn">+ Nuevo objeto</button>
+  </div>
+
+  <div class="table-card">
+    <table>
+      <thead>
+        <tr>
+          <th data-sort="foto">Foto</th>
+          <th data-sort="id">ID</th>
+          <th data-sort="categoria">Categoría</th>
+          <th data-sort="descripcion">Descripción</th>
+          <th data-sort="cantidad">Cant.</th>
+          <th data-sort="estado">Estado</th>
+          <th data-sort="contenedor">Contenedor</th>
+          <th data-sort="fecha">Fecha</th>
+          <th data-sort="accion">Acción prevista</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+    <div class="empty-state" id="emptyState" style="display:none">
+      <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 9l9-6 9 6M4 9v10a1 1 0 0 0 1 1h4v-6h6v6h4a1 1 0 0 0 1-1V9"/></svg>
+      <h3>El desván está vacío</h3>
+      <p>Añade el primer objeto para empezar el inventario.</p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="modal">
+    <div class="modal-head">
+      <h2 id="modalTitle">Nuevo objeto</h2>
+      <button class="modal-close" id="closeModal">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field full">
+        <label>Foto</label>
+        <div class="photo-row">
+          <div id="photoPreviewWrap"><div class="photo-preview-empty">📷</div></div>
+          <input type="file" id="fotoInput" accept="image/*">
+        </div>
+      </div>
+      <div class="field">
+        <label>Categoría</label>
+        <select id="f_categoria">
+          <option>Herramientas</option>
+          <option>Electrónica</option>
+          <option>Ropa</option>
+          <option>Libros</option>
+          <option>Decoración</option>
+          <option>Repuestos</option>
+          <option>Música</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Cantidad</label>
+        <input type="number" id="f_cantidad" min="0" value="1">
+      </div>
+      <div class="field full">
+        <label>Descripción</label>
+        <input type="text" id="f_descripcion" placeholder="Ej: Taladro percutor Bosch">
+      </div>
+      <div class="field">
+        <label>Estado</label>
+        <select id="f_estado">
+          <option>Nuevo</option>
+          <option>Bueno</option>
+          <option>Usado</option>
+          <option>Deteriorado</option>
+          <option>Para reparar</option>
+          <option>Inservible</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Acción prevista</label>
+        <select id="f_accion">
+          <option>Conservar</option>
+          <option>Reparar</option>
+          <option>Vender</option>
+          <option>Donar</option>
+          <option>Tirar</option>
+          <option>Revisar</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Contenedor</label>
+        <input type="text" id="f_contenedor" placeholder="Ej: Caja 4 / Estante B">
+      </div>
+      <div class="field">
+        <label>Fecha (automática)</label>
+        <input type="text" id="f_fecha" disabled>
+      </div>
+      <div class="field full">
+        <label>Observaciones</label>
+        <textarea id="f_observaciones" placeholder="Notas adicionales..."></textarea>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <span class="id-preview" id="idPreview"></span>
+      <div style="display:flex;gap:10px;">
+        <button class="btn btn-ghost" id="cancelBtn">Cancelar</button>
+        <button class="btn btn-primary" id="saveBtn">Guardar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot,
+  enableIndexedDbPersistence
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+// ============================================================
+// 1) PEGA AQUÍ LA CONFIGURACIÓN DE TU PROYECTO DE FIREBASE
+//    (Firebase console → Configuración del proyecto → Tus apps)
+// ============================================================
+const firebaseConfig = {
+  apiKey: "AIzaSyCVvmoSg0e0WeZ8Tbjqg2fXVXqfV1iNABc",
+  authDomain: "inventario-desvan.firebaseapp.com",
+  projectId: "inventario-desvan",
+  storageBucket: "inventario-desvan.firebasestorage.app",
+  messagingSenderId: "936679015604",
+  appId: "1:936679015604:web:371284e7ffe43f873bc3e1",
+  measurementId: "G-HD7N3J6CGD"
+};
+const COLLECTION_NAME = "inventario_desvan";
+// ============================================================
+
+const CATEGORIAS = ["Herramientas","Electrónica","Ropa","Libros","Decoración","Repuestos","Música"];
+const ESTADOS = ["Nuevo","Bueno","Usado","Deteriorado","Para reparar","Inservible"];
+const ACCIONES = ["Conservar","Reparar","Vender","Donar","Tirar","Revisar"];
+const ESTADO_COLOR = {"Nuevo":"#4C7A5E","Bueno":"#6E8B3D","Usado":"#B08D2D","Deteriorado":"#B5502D","Para reparar":"#A8501F","Inservible":"#6B5C53"};
+const ACCION_COLOR = {"Conservar":"#4C7A5E","Reparar":"#A8501F","Vender":"#8B5E34","Donar":"#5B7DA6","Tirar":"#6B5C53","Revisar":"#B08D2D"};
+
+let items = [];
+let editingId = null;
+let currentPhoto = null;
+let db = null;
+let configured = firebaseConfig.apiKey !== "AIzaSyCVvmoSg0e0WeZ8Tbjqg2fXVXqfV1iNABc";
+
+function setStatus(state, label){
+  const el = document.getElementById('syncStatus');
+  el.className = 'sync-status ' + state;
+  el.innerHTML = '<span class="dot"></span> ' + label;
+}
+
+if(!configured){
+  document.getElementById('setupBanner').style.display = 'block';
+  setStatus('off', 'Sin configurar');
+  document.getElementById('newBtn').disabled = true;
+}else{
+  try{
+    const app = initializeApp(firebaseConfig);
+    db = getFirestore(app);
+    enableIndexedDbPersistence(db).catch(()=>{ /* varias pestañas abiertas: no pasa nada */ });
+    onSnapshot(collection(db, COLLECTION_NAME), snap=>{
+      items = snap.docs.map(d=>d.data());
+      setStatus(snap.metadata.fromCache ? 'wait' : 'ok', snap.metadata.fromCache ? 'Sin conexión (viendo copia local)' : 'Sincronizado');
+      render();
+    }, err=>{
+      setStatus('off','Error de conexión');
+      showToast('No se pudo conectar con la base de datos: revisa tu configuración y las reglas de Firestore.');
+    });
+  }catch(e){
+    setStatus('off','Error de configuración');
+    document.getElementById('setupBanner').style.display = 'block';
+  }
+}
+
+// ---------- Utils ----------
+function nextId(){
+  const nums = items.map(i => parseInt((i.id||"").replace("DSV-",""),10)).filter(n=>!isNaN(n));
+  const next = (nums.length ? Math.max(...nums) : 0) + 1;
+  return "DSV-" + String(next).padStart(4,"0");
+}
+function fmtFecha(iso){
+  const d = new Date(iso);
+  return d.toLocaleDateString('es-ES',{day:'2-digit',month:'2-digit',year:'numeric'}) + " " +
+         d.toLocaleTimeString('es-ES',{hour:'2-digit',minute:'2-digit'});
+}
+function showToast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'), 2600);
+}
+function resizeImage(file, maxSize){
+  return new Promise((resolve,reject)=>{
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        let w = img.width, h = img.height;
+        if(w > h && w > maxSize){ h = h*maxSize/w; w = maxSize; }
+        else if(h > maxSize){ w = w*maxSize/h; h = maxSize; }
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        canvas.getContext('2d').drawImage(img,0,0,w,h);
+        resolve(canvas.toDataURL('image/jpeg',0.6));
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+function escapeHtml(s){
+  return (s||'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function populateSelect(sel, arr){
+  arr.forEach(v=>{
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    sel.appendChild(o);
+  });
+}
+populateSelect(document.getElementById('filterCategoria'), CATEGORIAS);
+populateSelect(document.getElementById('filterEstado'), ESTADOS);
+populateSelect(document.getElementById('filterAccion'), ACCIONES);
+
+// ---------- Render ----------
+function render(){
+  const search = document.getElementById('search').value.trim().toLowerCase();
+  const fc = document.getElementById('filterCategoria').value;
+  const fe = document.getElementById('filterEstado').value;
+  const fa = document.getElementById('filterAccion').value;
+
+  let list = items.filter(it=>{
+    if(fc && it.categoria !== fc) return false;
+    if(fe && it.estado !== fe) return false;
+    if(fa && it.accion !== fa) return false;
+    if(search){
+      const hay = [it.id,it.descripcion,it.contenedor,it.observaciones].join(' ').toLowerCase();
+      if(!hay.includes(search)) return false;
+    }
+    return true;
+  });
+  list.sort((a,b)=> new Date(b.fecha) - new Date(a.fecha));
+
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  document.getElementById('emptyState').style.display = list.length ? 'none' : 'block';
+
+  list.forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td data-label="Foto">${it.foto ? `<img class="thumb" src="${it.foto}">` : `<div class="thumb-empty">—</div>`}</td>
+      <td data-label="ID"><span class="id-tag">${it.id}</span></td>
+      <td data-label="Categoría">${it.categoria}</td>
+      <td data-label="Descripción" class="desc-cell">${escapeHtml(it.descripcion)}${it.observaciones ? `<span class="obs">${escapeHtml(it.observaciones)}</span>`:''}</td>
+      <td data-label="Cantidad">${it.cantidad}</td>
+      <td data-label="Estado"><span class="pill" style="background:${ESTADO_COLOR[it.estado]||'#999'}">${it.estado}</span></td>
+      <td data-label="Contenedor">${escapeHtml(it.contenedor)}</td>
+      <td data-label="Fecha" class="fecha-cell">${fmtFecha(it.fecha)}</td>
+      <td data-label="Acción"><span class="pill" style="background:${ACCION_COLOR[it.accion]||'#999'}">${it.accion}</span></td>
+      <td data-label="" class="actions-cell">
+        <button class="btn btn-ghost btn-small" data-edit="${it.id}">Editar</button>
+        <button class="btn btn-danger btn-small" data-del="${it.id}">Borrar</button>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  });
+  tbody.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>openEdit(b.dataset.edit));
+  tbody.querySelectorAll('[data-del]').forEach(b=>b.onclick=()=>deleteItem(b.dataset.del));
+
+  renderStats();
+}
+function renderStats(){
+  const total = items.length;
+  const totalObjetos = items.reduce((s,i)=>s+(parseInt(i.cantidad)||0),0);
+  const paraReparar = items.filter(i=>i.accion==='Reparar' || i.estado==='Para reparar').length;
+  const revisar = items.filter(i=>i.accion==='Revisar').length;
+  document.getElementById('stats').innerHTML = `
+    <div class="stat-chip"><b>${total}</b>Fichas registradas</div>
+    <div class="stat-chip"><b>${totalObjetos}</b>Unidades totales</div>
+    <div class="stat-chip"><b>${paraReparar}</b>Para reparar</div>
+    <div class="stat-chip"><b>${revisar}</b>Por revisar</div>
+  `;
+}
+
+// ---------- Modal ----------
+const overlay = document.getElementById('overlay');
+function openNew(){
+  if(!configured){ showToast('Configura primero tu base de datos (ver aviso arriba).'); return; }
+  editingId = null;
+  currentPhoto = null;
+  document.getElementById('modalTitle').textContent = 'Nuevo objeto';
+  document.getElementById('f_categoria').value = CATEGORIAS[0];
+  document.getElementById('f_cantidad').value = 1;
+  document.getElementById('f_descripcion').value = '';
+  document.getElementById('f_estado').value = ESTADOS[0];
+  document.getElementById('f_accion').value = ACCIONES[0];
+  document.getElementById('f_contenedor').value = '';
+  document.getElementById('f_observaciones').value = '';
+  document.getElementById('f_fecha').value = 'Se asigna al guardar';
+  document.getElementById('idPreview').textContent = 'ID previsto: ' + nextId();
+  document.getElementById('photoPreviewWrap').innerHTML = '<div class="photo-preview-empty">📷</div>';
+  document.getElementById('fotoInput').value = '';
+  overlay.classList.add('open');
+}
+function openEdit(id){
+  const it = items.find(i=>i.id===id);
+  if(!it) return;
+  editingId = id;
+  currentPhoto = it.foto || null;
+  document.getElementById('modalTitle').textContent = 'Editar objeto';
+  document.getElementById('f_categoria').value = it.categoria;
+  document.getElementById('f_cantidad').value = it.cantidad;
+  document.getElementById('f_descripcion').value = it.descripcion;
+  document.getElementById('f_estado').value = it.estado;
+  document.getElementById('f_accion').value = it.accion;
+  document.getElementById('f_contenedor').value = it.contenedor;
+  document.getElementById('f_observaciones').value = it.observaciones;
+  document.getElementById('f_fecha').value = fmtFecha(it.fecha) + ' (se actualizará al guardar)';
+  document.getElementById('idPreview').textContent = 'ID: ' + it.id;
+  document.getElementById('photoPreviewWrap').innerHTML = it.foto
+    ? `<img class="photo-preview" src="${it.foto}">`
+    : '<div class="photo-preview-empty">📷</div>';
+  document.getElementById('fotoInput').value = '';
+  overlay.classList.add('open');
+}
+async function deleteItem(id){
+  if(!confirm('¿Borrar esta ficha del inventario? Se eliminará en todos tus dispositivos.')) return;
+  try{
+    await deleteDoc(doc(db, COLLECTION_NAME, id));
+    showToast('Ficha borrada.');
+  }catch(e){
+    showToast('No se pudo borrar. Revisa tu conexión.');
+  }
+}
+function closeModal(){ overlay.classList.remove('open'); }
+
+document.getElementById('newBtn').onclick = openNew;
+document.getElementById('closeModal').onclick = closeModal;
+document.getElementById('cancelBtn').onclick = closeModal;
+overlay.addEventListener('click', e=>{ if(e.target===overlay) closeModal(); });
+
+document.getElementById('fotoInput').addEventListener('change', async e=>{
+  const file = e.target.files[0];
+  if(!file) return;
+  try{
+    const dataUrl = await resizeImage(file, 420);
+    currentPhoto = dataUrl;
+    document.getElementById('photoPreviewWrap').innerHTML = `<img class="photo-preview" src="${dataUrl}">`;
+  }catch(err){
+    showToast('No se pudo procesar la imagen.');
+  }
+});
+
+document.getElementById('saveBtn').onclick = async ()=>{
+  const descripcion = document.getElementById('f_descripcion').value.trim();
+  if(!descripcion){ showToast('La descripción es obligatoria.'); return; }
+  const now = new Date().toISOString();
+  const id = editingId || nextId();
+  const data = {
+    id,
+    categoria: document.getElementById('f_categoria').value,
+    descripcion,
+    cantidad: parseInt(document.getElementById('f_cantidad').value)||0,
+    estado: document.getElementById('f_estado').value,
+    contenedor: document.getElementById('f_contenedor').value.trim(),
+    fecha: now,
+    accion: document.getElementById('f_accion').value,
+    observaciones: document.getElementById('f_observaciones').value.trim(),
+    foto: currentPhoto
+  };
+  try{
+    await setDoc(doc(db, COLLECTION_NAME, id), data);
+    closeModal();
+    showToast(editingId ? 'Ficha actualizada.' : 'Objeto añadido al inventario.');
+  }catch(e){
+    showToast('No se pudo guardar en la nube. Revisa tu conexión o las reglas de Firestore.');
+  }
+};
+
+['search','filterCategoria','filterEstado','filterAccion'].forEach(id=>{
+  document.getElementById(id).addEventListener('input', render);
+  document.getElementById(id).addEventListener('change', render);
+});
+
+let sortKey = 'fecha', sortDir = -1;
+document.querySelectorAll('thead th[data-sort]').forEach(th=>{
+  th.addEventListener('click', ()=>{
+    const key = th.dataset.sort;
+    if(sortKey===key) sortDir *= -1; else { sortKey=key; sortDir=1; }
+    items.sort((a,b)=>{
+      let va=a[key], vb=b[key];
+      if(key==='cantidad'){ va=parseInt(va); vb=parseInt(vb); }
+      if(va<vb) return -1*sortDir;
+      if(va>vb) return 1*sortDir;
+      return 0;
+    });
+    render();
+  });
+});
+
+document.getElementById('exportBtn').onclick = ()=>{
+  const blob = new Blob([JSON.stringify(items,null,2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'inventario-desvan.json';
+  a.click();
+  URL.revokeObjectURL(url);
+};
+
+render();
+</script>
+</body>
+</html>
